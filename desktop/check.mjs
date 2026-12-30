@@ -15,7 +15,7 @@ const powershell = (command) => execFileSync('pwsh', ['-NoProfile', '-Command', 
 const icon = join(powershell('[Environment]::GetFolderPath("Desktop")'), 'تستاهل.lnk')
 const running = () => Number(powershell('@(Get-Process Testahel -ErrorAction SilentlyContinue).Count'))
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
-/** What there is to see when something does not happen. */
+/** What there is to see: a picture of the whole screen, and what is running. */
 function report() {
   mkdirSync(pictures, { recursive: true })
   const look = (command) => {
@@ -25,7 +25,7 @@ function report() {
       console.log(String(e))
     }
   }
-  look(`Get-CimInstance Win32_Process | Where-Object Name -match 'testahel|webview2' | ForEach-Object { $_.Name + ' ' + $_.CommandLine } | Out-String -Width 1500`)
+  look(`Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'testahel|webview2' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine } | Out-String -Width 1500`)
   look(`Get-Process Testahel -ErrorAction SilentlyContinue | Format-List MainWindowTitle, Responding, StartTime`)
   look(`Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Format-List TimeCreated, Message`)
   look(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save('${join(process.cwd(), pictures, 'screen.png')}')`)
@@ -81,8 +81,13 @@ console.log(`opened ${await run('location.href')}, ${await run('innerWidth + " b
 mkdirSync(pictures, { recursive: true })
 writeFileSync(join(pictures, 'window.png'), Buffer.from((await ask('Page.captureScreenshot')).data, 'base64'))
 
-// What is written in it is still there after closing, and it opens without a network.
-await run(`localStorage.setItem('check', 'kept')`)
+await ask('Network.enable')
+await ask('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 })
+await run(`localStorage.setItem('check', 'kept'); document.body.innerText = ''`)
+await ask('Page.reload')
+await until('it to open without a network', () => run(`document.body.innerText.includes('النهارده')`))
+console.log('opens without a network')
+
 open()
 await wait(4000)
 assert.equal(running(), 1, 'a second click opened a second window')
@@ -91,6 +96,7 @@ await until('it to close', async () => running() === 0, 20)
 open()
 const again = await until('the second start', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page' && t.url.startsWith(HOME)))
 assert.notEqual(again.id, page.id)
+report()
 console.log('opens once, closes, and opens again')
 
 powershell('Stop-Process -Name Testahel -Force')
