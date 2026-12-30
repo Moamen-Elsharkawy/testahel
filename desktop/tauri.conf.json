@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "تستاهل",
+  "mainBinaryName": "Testahel",
+  "version": "1.0.0",
+  "identifier": "io.github.moamen-elsharkawy.testahel",
+  "app": { "windows": [], "security": { "capabilities": [] } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icon.ico"],
+    "publisher": "Moamen Elsharkawy",
+    "homepage": "https://moamen-elsharkawy.github.io/testahel/",
+    "shortDescription": "تستاهل: خلّص مهامك، اكسب نقط، وكافئ نفسك",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "installMode": "currentUser", "installerIcon": "icon.ico", "languages": ["English", "Arabic"] }
+    }
+  }
+}

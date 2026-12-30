@@ -1,0 +1,40 @@
+# Copied to .github/workflows/desktop.yml of the public repository by tools/desktop.mjs.
+name: Windows program
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: desktop
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: |
+          if (-not (Test-Path Cargo.lock)) { cargo generate-lockfile }
+          npx --yes @tauri-apps/cli@2.13.1 build -- --locked
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target/release/bundle/nsis/*-setup.exe out/Testahel-Setup.exe
+          Copy-Item Cargo.lock out/
+      - name: Install it, open it, remove it
+        run: node check.mjs out/Testahel-Setup.exe out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: build
+          path: desktop/out
+      - name: Put it up for download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v" + (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --title "تستاهل $tag" --notes-file notes.md --latest }
+          gh release upload $tag out/Testahel-Setup.exe --clobber
+          exit $LASTEXITCODE
