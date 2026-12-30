@@ -15,12 +15,28 @@ const powershell = (command) => execFileSync('pwsh', ['-NoProfile', '-Command', 
 const icon = join(powershell('[Environment]::GetFolderPath("Desktop")'), 'تستاهل.lnk')
 const running = () => Number(powershell('@(Get-Process Testahel -ErrorAction SilentlyContinue).Count'))
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
+/** What there is to see when something does not happen. */
+function report() {
+  mkdirSync(pictures, { recursive: true })
+  const look = (command) => {
+    try {
+      console.log(powershell(command))
+    } catch (e) {
+      console.log(String(e))
+    }
+  }
+  look(`Get-CimInstance Win32_Process | Where-Object Name -match 'testahel|webview2' | ForEach-Object { $_.Name + ' ' + $_.CommandLine } | Out-String -Width 1500`)
+  look(`Get-Process Testahel -ErrorAction SilentlyContinue | Format-List MainWindowTitle, Responding, StartTime`)
+  look(`Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Format-List TimeCreated, Message`)
+  look(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save('${join(process.cwd(), pictures, 'screen.png')}')`)
+}
 async function until(what, test, seconds = 60) {
   for (let i = 0; i < seconds * 2; i++) {
     const found = await test().catch(() => null)
     if (found) return found
     await wait(500)
   }
+  report()
   throw new Error(`waited ${seconds} seconds for ${what}`)
 }
 
